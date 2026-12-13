@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#12151a">
+<title>World Engine — 3D World Editor</title>
+<!--
+ WORLD ENGINE  (separate project from INDIAN REAL DRIVE SIMULATOR 3D — never edits the driving game)
+ Single file. Sections are marked with  ===== NAME =====  so each stage only touches its own section.
+ STAGE 1 (this file): app shell, editor UI, 3D viewport, free camera, preferences, tutorial, credits.
+ See README.md and docs/ARCHITECTURE.md for the plan, the project schema and the Sketchfab licence policy.
+-->
+<style>
+:root{--bg:#12151a;--p1:#1a1e25;--p2:#222832;--line:#2e3644;--ink:#e9edf2;--dim:#8d99aa;--acc:#ff9933;--acc2:#ffb766;--ok:#3ecf8e;--warn:#f5b94a;--bad:#ff6b5a;--lw:268px;--rw:288px;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{position:relative;display:grid;height:100vh;height:100dvh;grid-template-rows:auto minmax(0,1fr) 30px;grid-template-columns:var(--lw) minmax(0,1fr) var(--rw);padding:var(--st) var(--sr) 0 var(--sl)}
+#top{grid-column:1/-1;display:flex;align-items:center;gap:2px;background:linear-gradient(#262c37,#1b2028);border-bottom:1px solid var(--line);padding:4px 8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#top::-webkit-scrollbar{display:none}
+.brand{flex:0 0 auto;font-weight:800;letter-spacing:.08em;color:var(--acc);margin-right:8px;white-space:nowrap}
+#pname{flex:0 0 150px;background:#0f1318;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px;font:600 13px inherit;margin-right:6px;user-select:text;-webkit-user-select:text}
+.tb{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:54px;height:52px;padding:3px 6px;border:1px solid transparent;border-radius:10px;background:none;font-size:10px;line-height:1.1;white-space:nowrap}
+.tb svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tb:active{background:#34404f}.tb.on{background:rgba(255,153,51,.16);border-color:var(--acc);color:var(--acc2)}.tb.lock{opacity:.4}
+.sep{flex:0 0 1px;height:32px;background:var(--line);margin:0 6px}
+.narrow{display:none}
+.panel{background:var(--p1);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#left{border-right:1px solid var(--line);grid-column:1;grid-row:2}#right{border-left:1px solid var(--line);grid-column:3;grid-row:2}
+.sec{flex:1;min-height:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font:700 11px inherit;letter-spacing:.06em;color:var(--dim);text-transform:uppercase;border-bottom:1px solid var(--line);background:var(--p2)}
+.badge{font-size:10px;padding:1px 7px;border-radius:9px;background:#3a2f1c;color:var(--warn);letter-spacing:0;text-transform:none}
+.pb{flex:1;overflow:auto;padding:8px;-webkit-overflow-scrolling:touch}
+details{margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--p2)}
+summary{padding:9px 10px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+summary::-webkit-details-marker{display:none}summary:after{content:"▾";color:var(--dim)}details:not([open]) summary:after{content:"▸"}
+details>div,details>p{padding:2px 10px 10px;margin:0}
+.dim{color:var(--dim)}.small{font-size:11px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-radius:7px;color:var(--dim)}.item:after{content:"🔒";font-size:10px;opacity:.6}
+.item.plain:after{content:""}
+.row{display:flex;align-items:center;gap:6px;margin:5px 0}.row>label{flex:0 0 62px;color:var(--dim)}
+input[type=number],input[type=text]{background:#0f1318;border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:7px 8px;min-width:0;width:100%;font:inherit;user-select:text;-webkit-user-select:text}
+input[type=range]{flex:1;min-width:0;accent-color:var(--acc)}output{flex:0 0 46px;text-align:right;color:var(--acc2);font-variant-numeric:tabular-nums}
+.btn{background:#2a3240;border:1px solid var(--line);border-radius:8px;padding:8px 10px;flex:1}.btn:active{background:#3a4658}.btn.pri{background:linear-gradient(#ffad4d,#e0701a);color:#161616;border-color:#fff3;font-weight:700}
+.seg{display:flex;gap:3px;margin:4px 0 8px}.seg button{flex:1;padding:8px 2px;font-size:11px;font-weight:700;letter-spacing:.04em;background:#2a3240;border:1px solid var(--line);border-radius:7px}.seg .sel{background:linear-gradient(#ffad4d,#e0701a);color:#161616;border-color:#fff}
+.chk{display:flex;align-items:center;gap:8px;padding:5px 0}.chk input{width:20px;height:20px;accent-color:var(--acc)}
+#vp{position:relative;grid-column:2;grid-row:2;overflow:hidden;background:#0a0d11;touch-action:none;cursor:grab}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ctl{position:absolute;pointer-events:auto;touch-action:none}
+#joy{left:16px;bottom:16px;width:140px;height:140px;border-radius:50%;background:rgba(14,18,24,.55);border:2px solid rgba(255,255,255,.3)}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eee,#666);pointer-events:none}
+#joy:before{content:"MOVE";position:absolute;inset:auto 0 6px 0;text-align:center;font-size:9px;letter-spacing:.15em;color:#fff8}
+#fly{right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px}
+#fly button{width:64px;height:54px;border-radius:12px;background:rgba(14,18,24,.6);border:2px solid rgba(255,255,255,.3);font-weight:700}#fly button:active,#fly button.on{background:rgba(255,153,51,.5)}
+#hud{left:12px;top:10px;pointer-events:none;font-size:11px;text-shadow:0 1px 3px #000;color:#fff;background:rgba(10,13,17,.55);padding:6px 9px;border-radius:8px;line-height:1.5}
+#hud b{color:var(--acc2)}
+.hide{display:none!important}
+#glmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(10,13,17,.92);z-index:5}
+#glmsg>div{max-width:440px}#glmsg h3{margin:0 0 8px;color:var(--bad)}
+#status{grid-column:1/-1;display:flex;gap:16px;align-items:center;padding:0 10px var(--sb);background:#0e1116;border-top:1px solid var(--line);font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;height:30px}
+#status b{color:var(--ink);font-weight:600}.warn{color:var(--warn)!important}.ok{color:var(--ok)!important}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:100;padding:14px}
+.card{background:var(--p1);border:1px solid var(--line);border-radius:16px;width:min(94vw,680px);max-height:88vh;overflow:auto;padding:16px 18px;-webkit-user-select:text;user-select:text}
+.card h2{margin:0 0 10px;color:var(--acc)}.card h4{margin:12px 0 4px}.card .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.card .acts .btn{flex:0 0 auto;min-width:96px}
+.step{border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin:7px 0;background:var(--p2)}.step.later{opacity:.6}.step b{color:var(--acc2)}.tag{font-size:10px;padding:1px 7px;border-radius:9px;background:#3a2f1c;color:var(--warn);margin-left:6px}.tag.ok{background:#173a2b;color:var(--ok)}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}th{color:var(--dim);font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(46px + var(--sb));transform:translateX(-50%);background:#0e1116;border:1px solid var(--acc);color:var(--ink);padding:9px 16px;border-radius:22px;z-index:120;max-width:90vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}#toast.show{opacity:1}
+.flash{outline:3px solid var(--acc);outline-offset:3px;animation:fl .55s ease-in-out 5}@keyframes fl{50%{outline-color:transparent}}
+@media (max-width:1020px){#app{grid-template-columns:minmax(0,1fr)}#vp{grid-column:1}#left,#right{position:absolute;z-index:30;top:calc(var(--st) + 60px);bottom:30px;width:min(88vw,330px);box-shadow:0 0 30px #000b;transition:transform .2s}#left{left:var(--sl);transform:translateX(-115%)}#right{right:var(--sr);left:auto;transform:translateX(115%)}#left.open,#right.open{transform:none}.narrow{display:flex}}
+@media (max-height:520px){#joy{width:116px;height:116px}}
+</style></head>
+<body>
+<div id="app">
+  <div id="top"></div>
+  <aside id="left" class="panel">
+    <div class="sec"><div class="ph"><span>Asset Library</span><span class="badge">Stage 2</span></div><div class="pb" id="lib"></div></div>
+    <div class="sec"><div class="ph"><span>World Hierarchy</span><span class="badge">Stage 3</span></div><div class="pb" id="hier"></div></div>
+  </aside>
+  <main id="vp">
+    <canvas id="gl"></canvas>
+    <div id="hud" class="ctl"></div>
+    <div id="joy" class="ctl"><div id="knob"></div></div>
+    <div id="fly" class="ctl"><button id="bup">▲ Up</button><button id="bdn">▼ Down</button></div>
+    <div id="glmsg" class="hide"><div></div></div>
+  </main>
+  <aside id="right" class="panel"><div class="ph"><span>Properties</span></div><div class="pb" id="insp"></div></aside>
+  <footer id="status"></footer>
+</div>
+<div id="toast"></div>
+<noscript><p style="padding:20px">World Engine needs JavaScript.</p></noscript>
+
+<script>
+(()=>{'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const VERSION='0.1.0 (Stage 1)',SCHEMA=1;
+
+/* ===== FlyCam: pure camera math (no Three.js needed, unit-tested) ===== */
+class FlyCam{
+ constructor(){this.speed=20;this.fov=60;this.reset()}
+ reset(){this.p={x:45,y:28,z:55};this.yaw=.72;this.pitch=-.38}
+ dir(){const c=Math.cos(this.pitch);return{x:-Math.sin(this.yaw)*c,y:Math.sin(this.pitch),z:-Math.cos(this.yaw)*c}}
+ right(){return{x:Math.cos(this.yaw),y:0,z:-Math.sin(this.yaw)}}
+ look(dx,dy,k){this.yaw-=dx*k;this.pitch=clamp(this.pitch-dy*k,-1.55,1.55);if(this.yaw>Math.PI)this.yaw-=2*Math.PI;else if(this.yaw<-Math.PI)this.yaw+=2*Math.PI}
+ move(f,r,u,dt,fast){const m=Math.hypot(f,r,u);if(m>1){f/=m;r/=m;u/=m}const s=this.speed*(fast?3:1)*dt,d=this.dir(),R=this.right();this.p.x+=(d.x*f+R.x*r)*s;this.p.y+=(d.y*f+u)*s;this.p.z+=(d.z*f+R.z*r)*s;this.limit()}
+ dolly(a){const d=this.dir();this.p.x+=d.x*a;this.p.y+=d.y*a;this.p.z+=d.z*a;this.limit()}
+ pan(dx,dy){const R=this.right();this.p.x+=R.x*dx;this.p.z+=R.z*dx;this.p.y+=dy;this.limit()}
+ focus(c,r){const d=this.dir(),dist=Math.max(r*2.4,5);this.p={x:c.x-d.x*dist,y:c.y-d.y*dist,z:c.z-d.z*dist};this.limit()}
+ setSpeed(s){this.speed=clamp(s,1,400)}
+ limit(){const L=5000,p=this.p;p.x=clamp(p.x,-L,L);p.z=clamp(p.z,-L,L);p.y=clamp(p.y,.3,3000)}
+}
+
+/* ===== Preferences (editor settings only — projects are NOT stored here; see Stage 4) ===== */
+const Prefs={d:{qi:2,speed:20,fov:60,grid:1,ref:1,axes:1},
+ load(){try{const o=JSON.parse(localStorage.getItem('we.prefs')||'{}');for(const k in this.d)if(typeof o[k]==='number')this.d[k]=o[k]}catch(e){}this.d.qi=clamp(this.d.qi|0,0,3);this.d.speed=clamp(this.d.speed,1,400);this.d.fov=clamp(this.d.fov,30,100)},
+ save(){try{localStorage.setItem('we.prefs',JSON.stringify(this.d))}catch(e){}}};
+
+/* ===== Project model (in memory in Stage 1; schema is IndexedDB-ready, see docs/ARCHITECTURE.md) ===== */
+const Project={d:null,dirty:false,
+ create(name){const t=Date.now();this.d={schema:'world-editor-project',version:SCHEMA,id:uid(),name:(name||'Untitled World').trim().slice(0,60)||'Untitled World',created:t,modified:t,units:'m',
+  settings:{gridSnap:1,rotSnap:15,quality:Prefs.d.qi},camera:null,folders:[],objects:[],roads:[],triggers:[],assets:[]};this.dirty=false;return this.d},
+ rename(n){n=(n||'').trim().slice(0,60);if(!n||n===this.d.name)return false;this.d.name=n;this.d.modified=Date.now();this.dirty=true;return true}};
+
+/* ===== UI data ===== */
+const ICON={new:'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M12 12v6 M9 15h6',open:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',save:'M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M8 3v5h7V3 M8 21v-7h8v7',saveas:'M5 3h9l4 4v5 M5 3a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h8 M8 3v5h5 M17 14v7 M13.5 17.5h7',undo:'M9 14 4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3',redo:'M15 14l5-5-5-5 M20 9H10a6 6 0 0 0 0 12h3',move:'M12 2v20 M2 12h20 M12 2l-3 3 M12 2l3 3 M12 22l-3-3 M12 22l3-3 M2 12l3-3 M2 12l3 3 M22 12l-3-3 M22 12l-3 3',rotate:'M21 12a9 9 0 1 1-3-6.7 M21 4v5h-5',scale:'M4 20V9 M4 20h11 M4 20L20 4 M14 4h6v6',dup:'M9 9h11v11H9z M5 15V5a1 1 0 0 1 1-1h10',del:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6',road:'M8 3 4 21 M16 3l4 18 M12 4v3 M12 10v4 M12 17v3',coll:'M12 2l9 5v10l-9 5-9-5V7z M12 12l9-5 M12 12v10 M12 12L3 7',cam:'M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',focus:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v4 M12 18v4 M2 12h4 M18 12h4',home:'M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10',play:'M7 4l13 8-13 8z',stop:'M6 6h12v12H6z',export:'M12 3v12 M7 8l5-5 5 5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7 M12 17h.01',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 11v6 M12 7h.01',assets:'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z',insp:'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M14 4v4 M8 10v4 M16 16v4'};
+const TB=[['new','New Project',0],['open','Open Project',4],['save','Save',4],['saveas','Save As',5],'|',['undo','Undo',3],['redo','Redo',3],'|',['move','Move',2],['rotate','Rotate',2],['scale','Scale',2],['dup','Duplicate',3],['del','Delete',3],'|',['road','Road Editor',6],['coll','Collision Editor',7],'|',['cam','Free Camera',0],['focus','Focus',0],['home','Reset View',0],'|',['play','Play',9],['stop','Stop',9],['export','Export World',9],'|',['help','Tutorial',0],['info','Credits',0]];
+const LIB={Environment:['Trees','Grass','Bushes','Forests','Mountains','Rivers','Lakes','Rocks','Plants'],Buildings:['Houses','Apartments','Shops','Markets','Offices','Schools','Hospitals','Petrol stations','Garages','Factories','Warehouses'],Roads:['Straight roads','Curved roads','Highway sections','Intersections','Roundabouts','Bridges','Flyovers','Underpasses','Ramps','Toll plazas','Road barriers'],Vehicles:['Cars','Buses','Trucks','Motorcycles','Traffic vehicles'],'City objects':['Streetlights','Traffic signals','Road signs','Billboards','Benches','Fences','Railings','Parking objects']};
+const QUAL=[{n:'LOW',pr:1,sh:0,fog:900},{n:'MEDIUM',pr:1.5,sh:1024,fog:1400},{n:'HIGH',pr:2,sh:2048,fog:2000},{n:'ULTRA',pr:2.5,sh:4096,fog:3000}];
+
+/* ===== Engine state ===== */
+const cam=new FlyCam(),input={keys:{},joy:{x:0,y:0},up:0,dn:0};let freeOn=true,R=null,S=null,C=null,sun=null,glOK=false,H={};
+const WE=window.WE={FlyCam,cam,input,Project,Prefs,selectionBounds:()=>null,get glOK(){return glOK},get freeOn(){return freeOn}};
+
+/* ===== Toast / modal / flash ===== */
+let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
+function modal(title,html,btns){closeModal();const m=document.createElement('div');m.id='modal';m.innerHTML='<div class="card"><h2></h2><div class="body"></div><div class="acts"></div></div>';$('h2',m).textContent=title;$('.body',m).innerHTML=html;(btns||[['Close']]).forEach(([t,f,pri])=>{const b=document.createElement('button');b.className='btn'+(pri?' pri':'');b.textContent=t;b.onclick=()=>{if(!f||f(m)!==false)closeModal()};$('.acts',m).appendChild(b)});m.addEventListener('pointerdown',e=>{if(e.target===m)closeModal()});document.body.appendChild(m);return m}
+function closeModal(){const m=$('#modal');if(m)m.remove()}
+function flash(sel){closeModal();$$('.flash').forEach(e=>e.classList.remove('flash'));const e=$(sel);if(!e)return;if(innerWidth<=1020&&e.closest('#right'))$('#right').classList.add('open');e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),3200)}
+
+/* ===== Toolbar ===== */
+const ACT={new:newProject,cam:()=>setFree(!freeOn),focus:focusSel,home:resetView,help:openHelp,info:openCredits};
+function buildToolbar(){const top=$('#top');top.innerHTML='<span class="brand">WORLD ENGINE</span><input id="pname" type="text" maxlength="60" aria-label="Project name"><button class="tb narrow" id="tb-lp" title="Asset Library and Hierarchy"><svg viewBox="0 0 24 24"><path d="'+ICON.assets+'"/></svg>Library</button><button class="tb narrow" id="tb-rp" title="Properties"><svg viewBox="0 0 24 24"><path d="'+ICON.insp+'"/></svg>Properties</button>';
+ TB.forEach(t=>{if(t==='|'){const s=document.createElement('span');s.className='sep';top.appendChild(s);return}const[k,label,stage]=t,b=document.createElement('button');b.className='tb'+(stage?' lock':'');b.id='tb-'+k;b.title=stage?label+' — arrives in Stage '+stage:label;b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+ICON[k]+'"/></svg>'+label;b.onclick=()=>{if(stage)toast(label+' arrives in Stage '+stage+' (see Tutorial → roadmap).');else ACT[k]()};top.appendChild(b)});
+ $('#tb-lp').onclick=()=>{$('#right').classList.remove('open');$('#left').classList.toggle('open')};$('#tb-rp').onclick=()=>{$('#left').classList.remove('open');$('#right').classList.toggle('open')};
+ const pn=$('#pname');pn.onchange=()=>{if(Project.rename(pn.value))refreshProject();pn.value=Project.d.name};pn.onkeydown=e=>{if(e.key==='Enter')pn.blur()}}
+
+/* ===== Panels ===== */
+function buildLeft(){const lib=$('#lib');let h='<p class="dim small" style="margin:0 0 8px">The library is built in Stage 2. Items below show what will be available. Placing, importing and deleting library items is not possible yet.</p>';
+ for(const c in LIB)h+='<details><summary>'+c+'</summary><div>'+LIB[c].map(i=>'<div class="item">'+i+'</div>').join('')+'</div></details>';
+ h+='<details open><summary>Sketchfab (planned)</summary><div class="small dim">Stage 2 will add search, licence filters (CC0 / CC BY / others), 3D preview, official OAuth + Download API, creator and licence recording, and a Credits page. Until then nothing is downloaded and no model is imported.<br><br>Models with NonCommercial, NoDerivatives or Editorial licences will be blocked by default.</div></details>';
+ h+='<details><summary>Import my own model</summary><div class="small dim">GLB, GLTF and OBJ from the iPad Files app — Stage 2.</div></details>';lib.innerHTML=h;
+ $('#hier').innerHTML='<div class="item plain" style="color:var(--ink)">🌍 World <span class="dim small" style="margin-left:auto">0 objects</span></div><p class="dim small" style="padding:6px 8px">Empty. Folders, renaming, hide / lock and multi-select arrive in Stage 3 together with object placement.</p>'}
+function buildRight(){$('#insp').innerHTML=`
+<details open><summary>Selection</summary><p class="dim small">Nothing selected. Object selection and the Move / Rotate / Scale tools arrive in Stage 2.</p></details>
+<details open id="camSec"><summary>Camera</summary><div>
+ <div class="row"><label>Pos X</label><input id="cx" type="number" step="0.5"></div><div class="row"><label>Pos Y</label><input id="cy" type="number" step="0.5"></div><div class="row"><label>Pos Z</label><input id="cz" type="number" step="0.5"></div>
+ <div class="row"><label>Yaw °</label><input id="cyaw" type="number" step="1"></div><div class="row"><label>Pitch °</label><input id="cpitch" type="number" step="1"></div>
+ <div class="row"><label>Speed</label><input id="cspd" type="range" min="0" max="100"><output id="cspdv"></output></div>
+ <div class="row"><label>FOV</label><input id="cfov" type="range" min="30" max="100"><output id="cfovv"></output></div>
+ <div class="row"><button class="btn" id="bfocus">Focus (F)</button><button class="btn" id="breset">Reset view</button></div></div></details>
+<details open id="gfxSec"><summary>Graphics</summary><div><div class="seg" id="segq">${QUAL.map((q,i)=>'<button data-i="'+i+'">'+q.n+'</button>').join('')}</div>
+ <label class="chk"><input type="checkbox" id="hGrid"> Grid</label><label class="chk"><input type="checkbox" id="hAxes"> Axes (X red · Y green · Z blue)</label><label class="chk"><input type="checkbox" id="hRef"> Scale reference (person 1.7 m, car 4.7 m, 10 m ruler)</label>
+ <p class="small dim">Units are metres. Quality changes pixel density, shadows and fog distance. Performance on your device has not been measured yet.</p></div></details>
+<details open id="projSec"><summary>Project</summary><div id="projInfo" class="small"></div></details>`;
+ const num=(id,f)=>{const e=$(id);e.onchange=()=>{const v=parseFloat(e.value);if(isFinite(v))f(v);syncCam(true)}};
+ num('#cx',v=>cam.p.x=v);num('#cy',v=>cam.p.y=v);num('#cz',v=>cam.p.z=v);num('#cyaw',v=>{cam.yaw=v*Math.PI/180});num('#cpitch',v=>{cam.pitch=clamp(v*Math.PI/180,-1.55,1.55)});
+ $$('#insp input[type=number]').forEach(e=>e.onkeydown=ev=>{if(ev.key==='Enter')e.blur()});
+ const sp=$('#cspd');sp.oninput=()=>{cam.setSpeed(2*Math.pow(150,sp.value/100));Prefs.d.speed=cam.speed;$('#cspdv').textContent=Math.round(cam.speed)+' m/s'};sp.onchange=()=>{sp.blur();Prefs.save()};
+ const fv=$('#cfov');fv.oninput=()=>{cam.fov=+fv.value;Prefs.d.fov=cam.fov;$('#cfovv').textContent=cam.fov+'°'};fv.onchange=()=>{fv.blur();Prefs.save()};
+ $('#bfocus').onclick=focusSel;$('#breset').onclick=resetView;
+ $$('#segq button').forEach(b=>b.onclick=()=>setQuality(+b.dataset.i));
+ [['#hGrid','grid'],['#hAxes','axes'],['#hRef','ref']].forEach(([id,k])=>{const e=$(id);e.onchange=()=>{Prefs.d[k]=e.checked?1:0;applyHelpers();Prefs.save()}})}
+function syncCam(force){const set=(id,v)=>{const e=$(id);if(e&&(force||document.activeElement!==e))e.value=v};set('#cx',cam.p.x.toFixed(1));set('#cy',cam.p.y.toFixed(1));set('#cz',cam.p.z.toFixed(1));set('#cyaw',(cam.yaw*180/Math.PI).toFixed(0));set('#cpitch',(cam.pitch*180/Math.PI).toFixed(0));
+ const v=Math.round(100*Math.log(cam.speed/2)/Math.log(150));if(force||document.activeElement!==$('#cspd'))$('#cspd').value=clamp(v,0,100);$('#cspdv').textContent=Math.round(cam.speed)+' m/s';if(force||document.activeElement!==$('#cfov'))$('#cfov').value=cam.fov;$('#cfovv').textContent=cam.fov+'°'}
+function refreshProject(){const d=Project.d,f=t=>new Date(t).toLocaleString();$('#pname').value=d.name;$('#projInfo').innerHTML='Name: <b>'+d.name.replace(/</g,'&lt;')+'</b><br>Format: schema v'+d.schema+'.'+d.version+'<br>ID: '+d.id+'<br>Created: '+f(d.created)+'<br>Objects: '+d.objects.length+' · Roads: '+d.roads.length+'<br><span class="warn">Stored in memory only. It is lost when the page closes. Saving to this device (IndexedDB), autosave and backup files arrive in Stages 4–5.</span>';updateStatus(true)}
+let sT=0,fpsN=0,fpsV=0;
+function updateStatus(){const p=cam.p;$('#status').innerHTML='<span class="warn" title="No project storage yet">⚠ '+(Project.dirty?'Changes NOT saved':'Not saved on this device yet')+' — storage arrives in Stage 4</span><span>FPS <b>'+fpsV+'</b></span><span>Camera <b>'+p.x.toFixed(0)+', '+p.y.toFixed(0)+', '+p.z.toFixed(0)+'</b></span><span>Speed <b>'+Math.round(cam.speed)+' m/s</b></span><span>Quality <b>'+QUAL[Prefs.d.qi].n+'</b></span><span>Objects <b>'+Project.d.objects.length+'</b></span><span style="margin-left:auto">v'+VERSION+'</span>';
+ $('#hud').innerHTML=freeOn?'Free Camera <b>ON</b> · '+Math.round(cam.speed)+' m/s':'Free Camera <b>OFF</b> (camera locked)'}
+
+/* ===== Actions ===== */
+function setFree(on){freeOn=on;$('#tb-cam').classList.toggle('on',on);$('#joy').classList.toggle('hide',!on);$('#fly').classList.toggle('hide',!on);input.joy.x=input.joy.y=input.up=input.dn=0;input.keys={};updateStatus();toast(on?'Free Camera ON':'Free Camera OFF — camera is locked')}
+function focusSel(){const b=WE.selectionBounds();cam.focus(b?b.c:{x:0,y:1.5,z:0},b?b.r:10);syncCam(true);toast(b?'Focused on selection':'Nothing selected — framed the world origin')}
+function resetView(){cam.reset();syncCam(true);toast('View reset')}
+function setQuality(i){Prefs.d.qi=i;Prefs.save();Project.d.settings.quality=i;$$('#segq button').forEach(b=>b.classList.toggle('sel',+b.dataset.i===i));applyQuality();updateStatus()}
+function newProject(){const go=()=>{modal('New Project','<div class="row"><label style="flex:0 0 52px">Name</label><input id="npn" type="text" maxlength="60" value="Untitled World"></div><p class="small dim">The new project is empty and kept in memory only (storage arrives in Stage 4).</p>',[['Cancel'],['Create',m=>{Project.create($('#npn',m).value);cam.reset();refreshProject();syncCam(true);toast('New project created')},1]]);setTimeout(()=>{const e=$('#npn');if(e){e.focus();e.select()}},50)};
+ if(Project.dirty)modal('Discard changes?','<p>The current project has changes that cannot be saved yet (storage arrives in Stage 4). Creating a new project will discard them.</p>',[['Keep editing'],['Discard & continue',()=>{go();return false},1]]);else go()}
+
+/* ===== Tutorial & credits ===== */
+const HELP=[['Create a project','Tap <b>New Project</b> (top-left), type a name, tap <b>Create</b>. You can also rename the project in the box next to the title.',1,'#tb-new'],
+['Move the camera','<b>iPad / phone:</b> drag the <b>MOVE</b> stick (bottom-left) to fly; drag one finger on the world to look around; pinch to zoom; drag with two fingers to slide sideways; ▲ ▼ buttons fly up and down. <b>Desktop:</b> W A S D to move, Q / E down / up, Shift = faster, mouse-drag to look, scroll wheel to zoom, F to focus, Home to reset. Change speed in the Camera panel.',1,'#joy'],
+['Import a model','Asset Library → Import my model (GLB, GLTF, OBJ from the Files app) and the Sketchfab section.',2],['Place a building','Pick a building in the Asset Library, then tap the ground.',2],['Move, rotate, scale','Select an object, choose Move / Rotate / Scale, drag the arrows or type exact numbers in Properties.',2],
+['Draw roads','Road Editor: tap the ground to drop road points, drag points to bend the road, set width and lanes in Properties.',6],['Connect roads','Drag a road end onto another road or junction; the engine checks every end and reports gaps.',6],['Configure collisions','Collision Editor: choose Solid, Decoration, Trigger or Custom for each object independently.',7],
+['Save a project','Autosave to this device (IndexedDB) after every important edit.',4],['Export backups','Download a complete ZIP backup into the iPad Files app. Do this regularly: browser storage is not permanent.',5],['Reopen projects','Open Project lists your saved projects and restores the whole editable world.',4],['Enter Play Mode','Press Play to test physics, collisions and triggers; Stop returns to the editor without changing your world.',9],['Export a world','Export World creates a versioned package for the driving game.',9]];
+function openHelp(){modal('Tutorial','<p class="dim">Steps marked with a stage are not built yet. Tap <b>Show me</b> to highlight the control on screen.</p>'+HELP.map((h,i)=>'<div class="step'+(h[2]>1?' later':'')+'"><b>'+(i+1)+'. '+h[0]+'</b>'+(h[2]>1?'<span class="tag">Stage '+h[2]+' — not available yet</span>':'<span class="tag ok">Available</span>')+'<br>'+h[1]+(h[3]?'<br><button class="btn" style="margin-top:6px;flex:none" data-sel="'+h[3]+'">Show me</button>':'')+'</div>').join('')+'<h4>Where is my work stored?</h4><p class="small dim">GitHub only hosts the program. Your projects will live in this browser (IndexedDB) and in backup files you download. Neither is automatic or permanent in Stage 1 — nothing is saved yet.</p>',[['Close',null,1]]);$$('#modal [data-sel]').forEach(b=>b.onclick=()=>flash(b.dataset.sel))}
+function openCredits(){const a=Project.d.assets,rows=a.length?a.map(x=>{const s=x.source||{};return'<tr><td>'+esc(x.name)+'</td><td>'+esc(s.creator||'—')+'</td><td>'+esc(s.licenseLabel||'—')+'</td><td>'+esc(s.url||'')+'</td></tr>'}).join(''):'<tr><td colspan="4" class="dim">No third-party assets in this project.</td></tr>';
+ modal('Credits & Licences','<h4>Project assets</h4><table><tr><th>Model</th><th>Creator</th><th>Licence</th><th>Source</th></tr>'+rows+'</table><p class="small dim">When models from Sketchfab are added (Stage 2) their creator, licence and original link are stored in the project, shown here, and included in exported worlds. CC BY models require attribution; this page will generate it.</p><h4>Software</h4><table><tr><th>Component</th><th>Licence</th></tr><tr><td>Three.js (r128) — threejs.org</td><td>MIT</td></tr></table>')}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ===== Viewport: Three.js scene ===== */
+function fail(t,h){const g=$('#glmsg');g.classList.remove('hide');$('div',g).innerHTML='<h3>'+t+'</h3><p>'+h+'</p><button class="btn pri" id="gretry" style="flex:none;margin-top:8px">Try again</button>';$('#gretry').onclick=()=>location.reload()}
+function initGL(){if(!window.THREE){fail('3D library not loaded','World Engine loads Three.js from the internet the first time (cdnjs, then jsDelivr). Check your connection and try again. To work offline, save three.min.js (r128) in the same folder as index.html.');return}
+ try{R=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,powerPreference:'high-performance'});if(!R.getContext())throw 0}catch(e){fail('WebGL is not available','This browser or device cannot create a WebGL view. Try a current Safari, Chrome or Edge and make sure hardware acceleration is on.');return}
+ const T=THREE;S=new T.Scene();S.background=new T.Color(0x9fc4e8);S.fog=new T.Fog(0x9fc4e8,200,1500);C=new T.PerspectiveCamera(60,1,.2,6000);C.rotation.order='YXZ';
+ S.add(new T.HemisphereLight(0xdfeeff,0x5a5a48,.95));sun=new T.DirectionalLight(0xfff1d8,1.1);sun.position.set(80,140,60);const sc=sun.shadow.camera;sc.left=sc.bottom=-40;sc.right=sc.top=40;sc.near=1;sc.far=400;sun.shadow.bias=-.0004;S.add(sun);
+ const gnd=new T.Mesh(new T.PlaneGeometry(8000,8000),new T.MeshStandardMaterial({color:0x6f7f4e,roughness:1}));gnd.rotation.x=-Math.PI/2;gnd.position.y=-.02;gnd.receiveShadow=true;S.add(gnd);
+ H.grid=new T.GridHelper(2000,400,0x2c3a26,0x566a49);S.add(H.grid);
+ const ln=(x,y,z,c)=>{const g=new T.BufferGeometry().setFromPoints([new T.Vector3(0,.03,0),new T.Vector3(x,y+.03,z)]);return new T.Line(g,new T.LineBasicMaterial({color:c}))};
+ H.axes=new T.Group();H.axes.add(ln(60,0,0,0xff4040),ln(0,60,0,0x40ff60),ln(0,0,60,0x4080ff));S.add(H.axes);
+ H.ref=new T.Group();const m=c=>new T.MeshStandardMaterial({color:c,roughness:.8}),mk=(g,c,x,y,z)=>{const o=new T.Mesh(g,m(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;H.ref.add(o);return o};
+ mk(new T.CylinderGeometry(.25,.25,1.5,14),0xd9822b,0,.75,0);mk(new T.SphereGeometry(.2,14,10),0xe8c9a0,0,1.7,0);mk(new T.BoxGeometry(4.7,1.5,1.9),0x4a6fa5,6,.75,0);
+ for(let i=0;i<10;i++)mk(new T.BoxGeometry(1,.12,.3),i%2?0xffffff:0xcc2222,-8+i+.5,.06,4);S.add(H.ref);
+ const cv=$('#gl');cv.addEventListener('webglcontextlost',e=>{e.preventDefault();glOK=false;fail('Graphics context lost','The browser stopped the 3D view (often because the page was in the background). Reload the page.')});
+ glOK=true;applyQuality();applyHelpers();resize()}
+function applyQuality(){if(!R)return;const q=QUAL[Prefs.d.qi];R.setPixelRatio(Math.min(window.devicePixelRatio||1,q.pr));R.shadowMap.enabled=q.sh>0;sun.castShadow=q.sh>0;if(q.sh){sun.shadow.mapSize.set(q.sh,q.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}S.fog.far=q.fog;resize()}
+function applyHelpers(){const d=Prefs.d;$('#hGrid').checked=!!d.grid;$('#hAxes').checked=!!d.axes;$('#hRef').checked=!!d.ref;if(!glOK)return;H.grid.visible=!!d.grid;H.axes.visible=!!d.axes;H.ref.visible=!!d.ref}
+function resize(){if(!R)return;const v=$('#vp'),w=Math.max(1,v.clientWidth),h=Math.max(1,v.clientHeight);R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
+
+/* ===== Input: keyboard, mouse, touch ===== */
+const typing=e=>/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable;
+const MOVEKEYS=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
+addEventListener('keydown',e=>{if(typing(e)||$('#modal'))return;if(MOVEKEYS.includes(e.code)){input.keys[e.code]=1;e.preventDefault()}else if(e.repeat)return;else if(e.code==='KeyF'){focusSel()}else if(e.code==='Home'){resetView()}});
+addEventListener('keyup',e=>{delete input.keys[e.code]});addEventListener('blur',()=>{input.keys={}});document.addEventListener('visibilitychange',()=>{input.keys={}});
+const ptr=new Map();let two=null;const twoState=()=>{const a=[...ptr.values()];return{cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}};
+function bindViewport(){const vp=$('#vp');vp.addEventListener('contextmenu',e=>e.preventDefault());
+ vp.addEventListener('pointerdown',e=>{if(!freeOn||e.target.closest('.ctl'))return;vp.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.pointerType});two=ptr.size===2?twoState():null;vp.style.cursor='grabbing'});
+ vp.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(ptr.size===1)cam.look(dx,dy,p.t==='mouse'?.0035:.005);else if(ptr.size===2&&two){const n=twoState(),g=cam.speed*.004;cam.dolly((n.d-two.d)*g);cam.pan(-(n.cx-two.cx)*g*.5,(n.cy-two.cy)*g*.5);two=n}});
+ const up=e=>{if(ptr.delete(e.pointerId)){two=ptr.size===2?twoState():null;if(!ptr.size)vp.style.cursor='grab'}};['pointerup','pointercancel','lostpointercapture'].forEach(v=>vp.addEventListener(v,up));
+ vp.addEventListener('wheel',e=>{if(!freeOn)return;e.preventDefault();cam.dolly(-e.deltaY*cam.speed*.0012)},{passive:false});
+ const j=$('#joy'),k=$('#knob');let jid=null;const jset=e=>{const r=j.getBoundingClientRect(),Rr=r.width/2;let dx=(e.clientX-r.left-Rr)/Rr,dy=(e.clientY-r.top-Rr)/Rr;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}input.joy.x=Math.abs(dx)<.1?0:dx;input.joy.y=Math.abs(dy)<.1?0:-dy;k.style.transform='translate('+dx*Rr*.55+'px,'+dy*Rr*.55+'px)'};
+ j.addEventListener('pointerdown',e=>{e.preventDefault();jid=e.pointerId;j.setPointerCapture(jid);jset(e)});j.addEventListener('pointermove',e=>{if(e.pointerId===jid)jset(e)});['pointerup','pointercancel','lostpointercapture'].forEach(v=>j.addEventListener(v,e=>{if(e.pointerId===jid){jid=null;input.joy.x=input.joy.y=0;k.style.transform=''}}));
+ [['#bup','up'],['#bdn','dn']].forEach(([id,key])=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);input[key]=1;b.classList.add('on')});['pointerup','pointercancel','lostpointercapture'].forEach(v=>b.addEventListener(v,()=>{input[key]=0;b.classList.remove('on')}))});
+ document.addEventListener('touchmove',e=>{if(e.target.closest('#vp'))e.preventDefault()},{passive:false})}
+
+/* ===== Main loop ===== */
+let last=0;function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000||0);last=t;
+ if(freeOn){const K=input.keys,f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)+input.joy.y,r=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+input.joy.x,u=(K.KeyE?1:0)-(K.KeyQ?1:0)+input.up-input.dn;if(f||r||u)cam.move(f,r,u,dt,K.ShiftLeft||K.ShiftRight)}
+ if(glOK){C.position.set(cam.p.x,cam.p.y,cam.p.z);C.rotation.set(cam.pitch,cam.yaw,0);if(C.fov!==cam.fov){C.fov=cam.fov;C.updateProjectionMatrix()}R.render(S,C)}
+ fpsN++;if(t-sT>500){fpsV=Math.round(fpsN*1000/(t-sT));fpsN=0;sT=t;updateStatus();syncCam(false)}}
+
+/* ===== Boot ===== */
+let booted=false;
+function boot(){if(booted)return;booted=true;Prefs.load();cam.speed=Prefs.d.speed;cam.fov=Prefs.d.fov;Project.create('Untitled World');
+ buildToolbar();buildLeft();buildRight();bindViewport();initGL();$$('#segq button').forEach(b=>b.classList.toggle('sel',+b.dataset.i===Prefs.d.qi));applyHelpers();
+ $('#tb-cam').classList.add('on');refreshProject();syncCam(true);if(window.ResizeObserver)new ResizeObserver(resize).observe($('#vp'));addEventListener('resize',resize);
+ addEventListener('beforeunload',e=>{if(Project.dirty){e.preventDefault();e.returnValue=''}});requestAnimationFrame(frame)}
+WE.boot=boot;
+/* three.js loader: local file first (offline use), then cdnjs, then jsDelivr (pinned r128) */
+const SRC=['./three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'];let si=0;
+(function next(){if(window.THREE||si>=SRC.length){boot();return}const s=document.createElement('script');s.src=SRC[si++];s.onload=()=>window.THREE?boot():next();s.onerror=next;document.head.appendChild(s)})();
+})();
+</script>
+</body></html>
